@@ -1,0 +1,64 @@
+# BLEScoreboard Web
+
+A web page that controls the [ESP32-S3 LED scoreboard](https://github.com/gerardoqm/scoreboard_BT_ESP32S3) over Bluetooth, straight from a browser. It is a companion to the [iOS / watchOS app](https://github.com/gerardoqm/BLEScoreboard) and the Android app, for any computer or phone that has Chrome or Edge.
+
+**Open it:** https://gerardoqm.github.io/BLEScoreboard-Web/
+
+## What it does
+
+- Connects to a board with the browser's Bluetooth picker (Web Bluetooth).
+- Scores, team names, period and number of periods, period length and brightness.
+- Runs the match clock. When a period runs out it moves to the next one, ready to start, like the app.
+- Announces game and period starts and goals on the panel.
+- Sets the nine panel colors and the hundredths-of-a-second ticker.
+- Renames the board.
+- Shows the battery, the firmware version and the second board's battery.
+- Reconnects by itself if the link drops. The clock keeps running on the page, and the board keeps counting on its own in the meantime.
+- Works offline once opened, so it still loads at a field with no signal. It can be installed to the home screen.
+
+Firmware updates, emoji pictures, the panel driver setting and linking a second board stay in the phone apps.
+
+## Where it works
+
+Web Bluetooth only exists in Chromium-based browsers:
+
+| Platform | Browser |
+| :--- | :--- |
+| Android | Chrome, Edge, Samsung Internet |
+| Windows, macOS, ChromeOS, Linux | Chrome, Edge, Opera |
+| iPhone / iPad | Not in Safari or Chrome for iOS. Use the [Bluefy](https://apps.apple.com/us/app/bluefy-web-ble-browser/id1492822055) browser, or the BLEScoreboard app |
+| Firefox | Not supported |
+
+The page has to be served over HTTPS (GitHub Pages does this) or from `localhost`.
+
+## Bluetooth protocol
+
+The page speaks the same protocol as the apps. The tables live in the [firmware README](https://github.com/gerardoqm/scoreboard_BT_ESP32S3#-bluetooth-le-protocol); keep `index.html` in sync with it and with `AdvancedBLEManager.swift`.
+
+| Item | UUID |
+| :--- | :--- |
+| Service | `12345678-1234-1234-1234-123456789012` |
+| State (read / write / notify) | `87654321-4321-4321-4321-210987654321` |
+| Config (write / notify) | `87654321-4321-4321-4321-210987654322` |
+
+Commands used: state packet (8 bytes + `home|away|ratio|label`), `0x01` / `0x02` rename, `0x03` colors, `0x04` alerts, `0x08` end text, `0x0B` ticker. Web Bluetooth allows one GATT operation at a time, so the page sends every write through a queue and only writes the latest state.
+
+## Run it locally
+
+```sh
+python3 -m http.server 8000
+```
+
+Then open `http://localhost:8000` in Chrome. `localhost` counts as a secure origin, so Bluetooth works there too.
+
+## Files
+
+| File | Purpose |
+| :--- | :--- |
+| `index.html` | The whole page: layout, styles and Bluetooth logic |
+| `sw.js` | Service worker that keeps a copy for offline use |
+| `manifest.webmanifest`, `icon.svg` | Lets the page be installed as an app |
+
+## Publishing
+
+GitHub Pages serves the `main` branch from the repository root (**Settings → Pages → Deploy from a branch → `main` / `/ (root)`**). After a change to `index.html`, bump `CACHE` in `sw.js` so installed copies pick up the new version.

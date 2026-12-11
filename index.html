@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0d10">
+<title>BLE Scoreboard Web</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+  :root {
+    --bg: #0b0d10; --panel: #15191f; --line: #262c35; --text: #e8ecf1; --muted: #8a94a3;
+    --home: #0078ff; --away: #ff2828; --run: #00e05a; --stop: #ff7800; --period: #ffe000; --accent: #00dcff;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+  main { max-width: 560px; margin: 0 auto; padding: 12px 14px calc(24px + env(safe-area-inset-bottom)); }
+  button { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 10px; padding: 10px 14px; cursor: pointer; touch-action: manipulation; }
+  button:active { transform: scale(0.97); }
+  button:disabled { opacity: .4; cursor: default; transform: none; }
+  button.primary { background: var(--accent); color: #001018; border-color: transparent; font-weight: 600; }
+  input[type=text], input[type=number], select { font: inherit; color: var(--text); background: var(--bg);
+    border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; width: 100%; }
+  .bar { display: flex; align-items: center; gap: 10px; padding: 4px 0 12px; }
+  .bar h1 { font-size: 18px; margin: 0; flex: 1; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: #555; flex: none; }
+  .dot.on { background: var(--run); box-shadow: 0 0 8px var(--run); }
+  .dot.wait { background: var(--accent); animation: blink 1s infinite; }
+  @keyframes blink { 50% { opacity: .2; } }
+  .status { color: var(--muted); font-size: 13px; display: flex; flex-wrap: wrap; gap: 4px 14px; margin-bottom: 12px; }
+  .warn { background: #3a2a00; border: 1px solid #6b5000; color: #ffd76a; border-radius: var(--radius);
+    padding: 12px 14px; margin-bottom: 12px; font-size: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; margin-bottom: 12px; }
+  .board { background: #000; border-radius: var(--radius); padding: 14px 12px; margin-bottom: 12px;
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+  .board .top { display: flex; justify-content: space-between; align-items: baseline; }
+  .clock { font-size: 44px; font-weight: 700; letter-spacing: 1px; color: var(--stop); }
+  .clock.running { color: var(--run); }
+  .per { font-size: 28px; font-weight: 700; color: var(--period); }
+  .teams { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; text-align: center; }
+  .score { font-size: 64px; font-weight: 800; line-height: 1; }
+  .tname { font-size: 15px; font-weight: 700; text-transform: uppercase; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .home .score, .home .tname { color: var(--home); }
+  .away .score, .away .tname { color: var(--away); }
+  .pm { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .pm button { font-size: 22px; font-weight: 700; padding: 12px 0; }
+  .pm button.plus { background: #1d2530; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .row > * { flex: 1; }
+  .controls { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; }
+  #btnClock { font-size: 20px; padding: 16px; font-weight: 700; }
+  #btnClock.go { background: var(--run); color: #00210d; border-color: transparent; }
+  #btnClock.pause { background: var(--stop); color: #2a1300; border-color: transparent; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
+  label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  .stack > * + * { margin-top: 10px; }
+  details summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; }
+  details summary::after { content: "+"; color: var(--muted); }
+  details[open] summary::after { content: "−"; }
+  details summary h2 { margin: 0; }
+  details[open] summary { margin-bottom: 12px; }
+  .colors { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+  .colors label { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--text); font-size: 14px; }
+  input[type=color] { width: 36px; height: 30px; border: 1px solid var(--line); border-radius: 6px; padding: 0; background: none; flex: none; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .check { display: flex; align-items: center; gap: 8px; color: var(--text); font-size: 14px; margin: 0; }
+  .hint { font-size: 12px; color: var(--muted); margin: 6px 0 0; }
+  #toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+    background: #222a35; border: 1px solid var(--line); padding: 10px 16px; border-radius: 10px; font-size: 14px;
+    opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 90vw; }
+  #toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<main>
+  <div class="bar">
+    <span class="dot" id="dot"></span>
+    <h1 id="boardName">Not connected</h1>
+    <button class="primary" id="btnConnect">Connect</button>
+  </div>
+  <div class="status" id="status"></div>
+
+  <div class="warn" id="noBle" hidden>
+    This browser can't use Bluetooth. Open this page in <b>Chrome</b> or <b>Edge</b> on Android, Windows, macOS or ChromeOS.
+    On iPhone, use the <b>Bluefy</b> browser, or the BLEScoreboard app.
+  </div>
+  <div class="warn" id="oldFw" hidden></div>
+
+  <section class="board" aria-label="Scoreboard preview">
+    <div class="top">
+      <span class="clock" id="clock">10:00</span>
+      <span class="per" id="per">1/2</span>
+    </div>
+    <div class="teams">
+      <div class="home"><div class="score" id="homeScore">0</div><div class="tname" id="homeLabel">HOME</div></div>
+      <div class="away"><div class="score" id="awayScore">0</div><div class="tname" id="awayLabel">AWAY</div></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="pm">
+      <div class="row"><button data-score="home" data-d="-1">−</button><button class="plus" data-score="home" data-d="1">+</button></div>
+      <div class="row"><button data-score="away" data-d="-1">−</button><button class="plus" data-score="away" data-d="1">+</button></div>
+    </div>
+  </section>
+
+  <section class="card stack">
+    <div class="controls">
+      <button id="btnClock" class="go">Start</button>
+      <button id="btnReset">Reset clock</button>
+    </div>
+    <div class="row">
+      <button id="btnPrevPer">◀ Period</button>
+      <button id="btnNextPer">Period ▶</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <details open>
+      <summary><h2>Match</h2></summary>
+      <div class="stack">
+        <div class="grid2">
+          <div><label for="homeName">Home name</label><input type="text" id="homeName" maxlength="20" placeholder="HOME" autocomplete="off"></div>
+          <div><label for="awayName">Away name</label><input type="text" id="awayName" maxlength="20" placeholder="AWAY" autocomplete="off"></div>
+        </div>
+        <div class="grid3">
+          <div><label for="minutes">Minutes</label><input type="number" id="minutes" min="1" max="99" inputmode="numeric"></div>
+          <div><label for="periods">Periods</label><input type="number" id="periods" min="1" max="9" inputmode="numeric"></div>
+          <div><label for="unit">Called</label>
+            <select id="unit"><option>PERIOD</option><option>HALF</option><option>QUARTER</option><option>SET</option><option>INNING</option></select></div>
+        </div>
+        <div>
+          <label for="brightness">Brightness <span id="brightVal"></span></label>
+          <input type="range" id="brightness" min="10" max="120">
+        </div>
+        <label class="check"><input type="checkbox" id="startAlerts"> Announce game and period starts on the panel</label>
+        <label class="check"><input type="checkbox" id="goalAlerts"> Announce goals on the panel</label>
+        <button id="btnNewMatch">New match (scores 0, period 1)</button>
+      </div>
+    </details>
+  </section>
+
+  <section class="card">
+    <details>
+      <summary><h2>Panel colors</h2></summary>
+      <div class="colors" id="colors"></div>
+      <div class="row" style="margin-top:12px">
+        <button id="btnSendColors">Send to board</button>
+        <button id="btnResetColors">Defaults</button>
+      </div>
+      <p class="hint">The board saves colors in its memory. Changes here are sent right away while connected.</p>
+    </details>
+  </section>
+
+  <section class="card">
+    <details>
+      <summary><h2>Board</h2></summary>
+      <div class="stack">
+        <div>
+          <label for="newName">Rename the board (restarts it)</label>
+          <div class="row"><input type="text" id="newName" maxlength="20" placeholder="Juan's Board" autocomplete="off">
+            <button id="btnRename" style="flex:none">Rename</button></div>
+        </div>
+        <label class="check"><input type="checkbox" id="ticker"> Hundredths of a second in the last minute</label>
+        <label class="check"><input type="checkbox" id="wake"> Keep this screen on during the match</label>
+        <button id="btnDisconnect">Disconnect</button>
+        <p class="hint">Firmware updates, emoji pictures, panel type and the second board are managed from the phone app.</p>
+      </div>
+    </details>
+  </section>
+</main>
+<div id="toast" role="status"></div>
+
+<script>
+"use strict";
+// Bluetooth protocol: keep in sync with scoreboard_BT_ESP32S3.ino and AdvancedBLEManager.swift.
+const SERVICE = "12345678-1234-1234-1234-123456789012";
+const STATE_CHAR = "87654321-4321-4321-4321-210987654321";
+const CONFIG_CHAR = "87654321-4321-4321-4321-210987654322";
+const CMD = { SET_NAME: 0x01, APPLY: 0x02, COLORS: 0x03, ALERT: 0x04, END_TEXT: 0x08, TICKER: 0x0B };
+const EXPECTED_PROTOCOL = 12;
+
+// Panel elements in the wire order of the set-colors command.
+const ELEMENTS = [
+  ["Timer running", [0, 255, 0]], ["Timer stopped", [255, 120, 0]], ["Period", [255, 255, 0]],
+  ["Home name", [0, 120, 255]], ["Home score", [0, 120, 255]], ["Away name", [255, 40, 40]],
+  ["Away score", [255, 40, 40]], ["Game start alert", [0, 255, 0]], ["Period start alert", [0, 220, 255]],
+];
+
+const $ = (id) => document.getElementById(id);
+const store = {
+  get(key, fallback) { try { const v = localStorage.getItem("bsw." + key); return v == null ? fallback : JSON.parse(v); } catch { return fallback; } },
+  set(key, value) { try { localStorage.setItem("bsw." + key, JSON.stringify(value)); } catch {} },
+};
+
+// ---------- Match state ----------
+const S = Object.assign({
+  homeName: "", awayName: "", homeScore: 0, awayScore: 0,
+  period: 1, totalPeriods: 2, minutes: 10, unit: "PERIOD",
+  timerMin: 10, timerSec: 0, running: false, endAt: 0,
+  brightness: 60, startAlerts: true, goalAlerts: true, ticker: true, wake: false,
+  colors: null,            // null: leave the board's saved colors alone
+}, store.get("state", {}));
+const save = () => store.set("state", S);
+
+// ---------- Text helpers ----------
+/** The panel font is ASCII only: strip accents, drop anything else and the "|" separator. */
+function panelSafe(text) {
+  return text.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\x20-\x7E]|\|/g, "");
+}
+function ordinal(n) {
+  const s = n % 100 >= 11 && n % 100 <= 13 ? "TH" : ({ 1: "ST", 2: "ND", 3: "RD" }[n % 10] || "TH");
+  return n + s;
+}
+const alertLimit = () => ((ble.protocol ?? 0) >= 8 ? 32 : 16);
+function alertText(text) { return panelSafe(text).toUpperCase().replace(/\s+/g, " ").trim().slice(0, alertLimit()); }
+const enc = (s) => new TextEncoder().encode(s);
+const pad2 = (n) => String(n).padStart(2, "0");
+const rgb565 = ([r, g, b]) => ((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3);
+const hexToRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const rgbToHex = (c) => "#" + c.map((v) => v.toString(16).padStart(2, "0")).join("");
+
+/** The 8-byte state header plus "home|away|ratio|label", as the iOS app sends it. */
+function buildStatePacket() {
+  const head = [S.homeScore, S.awayScore, S.period, S.brightness, S.timerMin, S.timerSec, S.running ? 1 : 0, S.totalPeriods]
+    .map((v) => Math.max(0, Math.min(255, v | 0)));
+  const names = [S.homeName, S.awayName].map((n) => panelSafe(n).slice(0, 20));
+  const initial = (S.unit.match(/[A-Z]/) || ["P"])[0];
+  const text = [...names, `${S.period}/${S.totalPeriods}`, `${initial}${S.period} ${pad2(S.timerMin)}:${pad2(S.timerSec)}`].join("|");
+  const body = enc(text);
+  const out = new Uint8Array(8 + body.length);
+  out.set(head, 0); out.set(body, 8);
+  return out;
+}
+
+// ---------- Bluetooth ----------
+const ble = { device: null, state: null, config: null, protocol: null, intentional: false, retries: 0, chain: Promise.resolve(), dirty: false };
+
+/** Web Bluetooth allows one GATT operation at a time, so every write goes through this queue. */
+function enqueue(fn) {
+  ble.chain = ble.chain.then(fn).catch((e) => console.warn("BLE write failed:", e));
+  return ble.chain;
+}
+function writeConfig(bytes) {
+  if (!ble.config) return;
+  const data = bytes instanceof Uint8Array ? bytes : Uint8Array.from(bytes);
+  enqueue(() => ble.config && ble.config.writeValueWithResponse(data));
+}
+/** Coalesces state updates: only the latest state is written. */
+function syncBoard() {
+  render(); save();
+  if (!ble.state || ble.dirty) return;
+  ble.dirty = true;
+  enqueue(async () => { ble.dirty = false; if (ble.state) await ble.state.writeValueWithResponse(buildStatePacket()); });
+}
+
+async function connect() {
+  if (!navigator.bluetooth) return;
+  try {
+    const device = await navigator.bluetooth.requestDevice({ filters: [{ services: [SERVICE] }] });
+    ble.device = device; ble.intentional = false;
+    device.addEventListener("gattserverdisconnected", onDisconnected);
+    await openGatt();
+  } catch (e) {
+    if (e.name !== "NotFoundError") toast(e.message);   // NotFoundError: the user closed the picker
+    setConn("off");
+  }
+}
+
+async function openGatt() {
+  setConn("wait", "Connecting…");
+  const server = await ble.device.gatt.connect();
+  const service = await server.getPrimaryService(SERVICE);
+  ble.state = await service.getCharacteristic(STATE_CHAR);
+  ble.config = await service.getCharacteristic(CONFIG_CHAR).catch(() => null);
+  ble.state.addEventListener("characteristicvaluechanged", onTelemetry);
+  await ble.state.startNotifications();
+  if (ble.config) {
+    ble.config.addEventListener("characteristicvaluechanged", onConfigReply);
+    await ble.config.startNotifications();
+  }
+  ble.retries = 0;
+  setConn("on");
+  if (S.colors) sendColors();
+  syncBoard();
+}
+
+function onDisconnected() {
+  ble.state = null; ble.config = null; ble.protocol = null; ble.dirty = false;
+  ble.chain = Promise.resolve();
+  if (ble.intentional || !ble.device) { setConn("off"); return; }
+  // Accidental drop: the board waits 30 s for us, so retry for a while. The clock keeps running here.
+  if (ble.retries++ < 8) {
+    setConn("wait", "Reconnecting…");
+    setTimeout(() => openGatt().catch(onDisconnected), 1500 * Math.min(ble.retries, 4));
+  } else { setConn("off"); toast("Lost the board. Tap Connect to try again."); }
+}
+
+function disconnect() {
+  ble.intentional = true;
+  if (ble.device?.gatt.connected) ble.device.gatt.disconnect(); else setConn("off");
+}
+
+let telemetrySeen = false;
+function onTelemetry(ev) {
+  const d = new Uint8Array(ev.target.value.buffer);
+  if (d.length < 5) return;
+  const proto = d.length >= 7 ? d[6] : 1;
+  const firstTime = !telemetrySeen;
+  telemetrySeen = true; ble.protocol = proto;
+  const parts = [`Battery ${Math.min(d[4], 100)}%${d.length >= 6 && d[5] & 1 ? " (low)" : ""}`];
+  if (d.length >= 10) parts.push(`Firmware ${d[7]}.${d[8]}.${d[9]}`);
+  if (d.length >= 11 && d[10] >= 1 && d[10] <= 100) parts.push(`Second board ${d[10]}%`);
+  $("status").innerHTML = parts.map((p) => `<span>${p}</span>`).join("");
+  const old = $("oldFw");
+  old.hidden = proto >= EXPECTED_PROTOCOL;
+  old.textContent = `This board runs an older firmware (protocol ${proto}). Update it from the phone app for every feature to work.`;
+  if (firstTime) {
+    if (proto >= 9) writeConfig([CMD.END_TEXT, ...enc("FULL TIME")]);
+    if (proto >= 12) writeConfig([CMD.TICKER, S.ticker ? 1 : 0]);
+  }
+}
+
+function onConfigReply(ev) {
+  const d = new Uint8Array(ev.target.value.buffer);
+  if (d.length < 2) return;
+  const [cmd, status] = d;
+  if (cmd === CMD.SET_NAME) {
+    if (status === 0) writeConfig([CMD.APPLY]); else toast("The board rejected that name.");
+  } else if (cmd === CMD.APPLY && status === 0) {
+    toast("Renamed. The board is restarting…");
+  } else if (cmd === CMD.COLORS && status !== 0) {
+    toast("This board's firmware can't set colors.");
+  }
+}
+
+function setConn(mode, text) {
+  $("dot").className = "dot" + (mode === "on" ? " on" : mode === "wait" ? " wait" : "");
+  if (mode === "on") $("boardName").textContent = ble.device?.name || "Scoreboard";
+  else if (mode === "wait") $("boardName").textContent = text;
+  else { $("boardName").textContent = "Not connected"; $("status").innerHTML = ""; $("oldFw").hidden = true; telemetrySeen = false; }
+  $("btnConnect").hidden = mode !== "off";
+  $("btnDisconnect").disabled = mode === "off";
+  $("btnRename").disabled = mode !== "on";
+}
+
+// ---------- Alerts ----------
+function sendAlert(type, text) {
+  if (!ble.config) return;
+  writeConfig([CMD.ALERT, type, ...enc(alertText(text))]);
+}
+function announceStart() {
+  if (!S.startAlerts) return;
+  const label = `${ordinal(S.period)} ${S.unit}`;
+  sendAlert(S.period === 1 ? 1 : 2, label);
+}
+
+// ---------- Clock ----------
+let tickTimer = null;
+const fullLength = () => S.timerMin === S.minutes && S.timerSec === 0;
+
+function startClock() {
+  if (S.timerMin * 60 + S.timerSec <= 0) return;
+  if (fullLength()) announceStart();
+  S.running = true;
+  S.endAt = Date.now() + (S.timerMin * 60 + S.timerSec) * 1000;
+  runTicker(); syncBoard(); keepAwake();
+}
+function stopClock() {
+  if (S.running) { tick(); }
+  S.running = false; S.endAt = 0;
+  clearInterval(tickTimer); tickTimer = null;
+  syncBoard(); keepAwake();
+}
+function runTicker() { clearInterval(tickTimer); tickTimer = setInterval(tick, 200); }
+
+function tick() {
+  if (!S.running) return;
+  const remaining = Math.max(0, Math.ceil((S.endAt - Date.now()) / 1000));
+  const m = Math.floor(remaining / 60), s = remaining % 60;
+  if (remaining > 0) {
+    if (m !== S.timerMin || s !== S.timerSec) { S.timerMin = m; S.timerSec = s; syncBoard(); }
+    return;
+  }
+  // Period over: the clock stops and shows the next period, ready to start.
+  S.running = false; S.endAt = 0;
+  clearInterval(tickTimer); tickTimer = null;
+  if (S.period < S.totalPeriods) { S.period++; S.timerMin = S.minutes; S.timerSec = 0; toast(`End of the ${ordinal(S.period - 1).toLowerCase()} ${S.unit.toLowerCase()}`); }
+  else { S.timerMin = 0; S.timerSec = 0; toast("Full time"); if ((ble.protocol ?? 0) < 9) sendAlert(1, "FULL TIME"); }
+  syncBoard(); keepAwake();
+  if (navigator.vibrate) navigator.vibrate([300, 150, 300]);
+}
+
+function setPeriod(p) {
+  const target = Math.min(Math.max(p, 1), S.totalPeriods);
+  if (target === S.period) return;
+  S.period = target; S.running = false; S.endAt = 0; clearInterval(tickTimer); tickTimer = null;
+  S.timerMin = S.minutes; S.timerSec = 0;
+  syncBoard();
+}
+
+// ---------- Screen wake lock ----------
+let wakeLock = null;
+async function keepAwake() {
+  const want = S.wake && S.running;
+  try {
+    if (want && !wakeLock && "wakeLock" in navigator) {
+      wakeLock = await navigator.wakeLock.request("screen");
+      wakeLock.addEventListener("release", () => { wakeLock = null; });
+    } else if (!want && wakeLock) { await wakeLock.release(); wakeLock = null; }
+  } catch {}
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") { tick(); keepAwake(); }
+});
+
+// ---------- Colors ----------
+function currentColors() { return S.colors || ELEMENTS.map((e) => e[1]); }
+function sendColors() {
+  if (!ble.config) return;
+  const bytes = [CMD.COLORS];
+  for (const c of currentColors()) { const v = rgb565(c); bytes.push(v >> 8, v & 0xFF); }
+  writeConfig(bytes);
+}
+let colorTimer = null;
+function buildColors() {
+  const box = $("colors"); box.innerHTML = "";
+  currentColors().forEach((c, i) => {
+    const l = document.createElement("label");
+    const inp = document.createElement("input");
+    inp.type = "color"; inp.value = rgbToHex(c);
+    inp.addEventListener("input", () => {
+      S.colors = currentColors().map((x) => x.slice());
+      S.colors[i] = hexToRgb(inp.value);
+      save(); applyPreviewColors();
+      clearTimeout(colorTimer); colorTimer = setTimeout(sendColors, 250);
+    });
+    l.append(inp, ELEMENTS[i][0]);
+    box.append(l);
+  });
+  applyPreviewColors();
+}
+function applyPreviewColors() {
+  const c = currentColors(), r = document.documentElement.style;
+  r.setProperty("--run", rgbToHex(c[0])); r.setProperty("--stop", rgbToHex(c[1])); r.setProperty("--period", rgbToHex(c[2]));
+  $("homeScore").style.color = rgbToHex(c[4]); $("homeLabel").style.color = rgbToHex(c[3]);
+  $("awayScore").style.color = rgbToHex(c[6]); $("awayLabel").style.color = rgbToHex(c[5]);
+}
+
+// ---------- UI ----------
+function render() {
+  $("clock").textContent = `${pad2(S.timerMin)}:${pad2(S.timerSec)}`;
+  $("clock").classList.toggle("running", S.running);
+  $("per").textContent = `${S.period}/${S.totalPeriods}`;
+  $("homeScore").textContent = S.homeScore; $("awayScore").textContent = S.awayScore;
+  $("homeLabel").textContent = panelSafe(S.homeName) || "HOME";
+  $("awayLabel").textContent = panelSafe(S.awayName) || "AWAY";
+  const b = $("btnClock");
+  b.textContent = S.running ? "Pause" : (S.timerMin * 60 + S.timerSec === 0 ? "Finished" : fullLength() ? "Start" : "Resume");
+  b.className = S.running ? "pause" : "go";
+  b.disabled = !S.running && S.timerMin * 60 + S.timerSec === 0;
+  $("btnPrevPer").disabled = S.period <= 1;
+  $("btnNextPer").disabled = S.period >= S.totalPeriods;
+  $("brightVal").textContent = Math.round((S.brightness - 10) / 110 * 100) + "%";
+}
+
+let toastTimer = null;
+function toast(msg) {
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 2600);
+}
+
+function bindInputs() {
+  $("homeName").value = S.homeName; $("awayName").value = S.awayName;
+  $("minutes").value = S.minutes; $("periods").value = S.totalPeriods; $("unit").value = S.unit;
+  $("brightness").value = S.brightness;
+  for (const k of ["startAlerts", "goalAlerts", "ticker", "wake"]) $(k).checked = S[k];
+
+  $("homeName").addEventListener("input", (e) => { S.homeName = e.target.value; syncBoard(); });
+  $("awayName").addEventListener("input", (e) => { S.awayName = e.target.value; syncBoard(); });
+  $("minutes").addEventListener("change", (e) => {
+    const v = Math.min(99, Math.max(1, parseInt(e.target.value) || 10)); e.target.value = v;
+    const wasFull = fullLength(); S.minutes = v;
+    if (!S.running && wasFull) { S.timerMin = v; S.timerSec = 0; }
+    syncBoard();
+  });
+  $("periods").addEventListener("change", (e) => {
+    const v = Math.min(9, Math.max(1, parseInt(e.target.value) || 2)); e.target.value = v;
+    S.totalPeriods = v; if (S.period > v) S.period = v; syncBoard();
+  });
+  $("unit").addEventListener("change", (e) => { S.unit = e.target.value; syncBoard(); });
+  $("brightness").addEventListener("input", (e) => { S.brightness = +e.target.value; syncBoard(); });
+  $("startAlerts").addEventListener("change", (e) => { S.startAlerts = e.target.checked; save(); });
+  $("goalAlerts").addEventListener("change", (e) => { S.goalAlerts = e.target.checked; save(); });
+  $("ticker").addEventListener("change", (e) => {
+    S.ticker = e.target.checked; save();
+    if ((ble.protocol ?? 0) >= 12) writeConfig([CMD.TICKER, S.ticker ? 1 : 0]);
+  });
+  $("wake").addEventListener("change", (e) => { S.wake = e.target.checked; save(); keepAwake(); });
+
+  document.querySelectorAll("[data-score]").forEach((btn) => btn.addEventListener("click", () => {
+    const key = btn.dataset.score + "Score", d = +btn.dataset.d;
+    const v = Math.min(99, Math.max(0, S[key] + d));
+    if (v === S[key]) return;
+    S[key] = v; syncBoard();
+    if (d > 0 && S.goalAlerts) {
+      const name = panelSafe(btn.dataset.score === "home" ? S.homeName : S.awayName).trim() || btn.dataset.score.toUpperCase();
+      sendAlert((ble.protocol ?? 0) >= 6 ? 3 : 1, `GOAL ${name}`);
+    }
+  }));
+  $("btnClock").addEventListener("click", () => (S.running ? stopClock() : startClock()));
+  $("btnReset").addEventListener("click", () => { stopClock(); S.timerMin = S.minutes; S.timerSec = 0; syncBoard(); });
+  $("btnPrevPer").addEventListener("click", () => setPeriod(S.period - 1));
+  $("btnNextPer").addEventListener("click", () => setPeriod(S.period + 1));
+  $("btnNewMatch").addEventListener("click", () => {
+    if (!confirm("Start a new match? Scores go back to 0.")) return;
+    stopClock(); S.homeScore = 0; S.awayScore = 0; S.period = 1; S.timerMin = S.minutes; S.timerSec = 0; syncBoard();
+  });
+  $("btnConnect").addEventListener("click", connect);
+  $("btnDisconnect").addEventListener("click", disconnect);
+  $("btnSendColors").addEventListener("click", () => { S.colors = currentColors(); save(); sendColors(); toast(ble.config ? "Colors sent" : "Connect a board first"); });
+  $("btnResetColors").addEventListener("click", () => { S.colors = ELEMENTS.map((e) => e[1]); save(); buildColors(); sendColors(); });
+  $("btnRename").addEventListener("click", () => {
+    const name = $("newName").value.trim();
+    if (!/^[\x20-\x7E]{1,20}$/.test(name)) { toast("Use 1-20 plain characters (no accents or emoji)."); return; }
+    writeConfig([CMD.SET_NAME, ...enc(name)]);
+  });
+}
+
+// ---------- Start ----------
+if (!navigator.bluetooth) { $("noBle").hidden = false; $("btnConnect").disabled = true; }
+bindInputs(); buildColors(); setConn("off");
+if (S.running) { if (S.endAt > Date.now()) runTicker(); else tick(); }
+render();
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>
