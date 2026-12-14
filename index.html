@@ -10,8 +10,7 @@
 <style>
   :root {
     --bg: #0b0d10; --panel: #15191f; --line: #262c35; --text: #e8ecf1; --muted: #8a94a3;
-    --home: #0078ff; --away: #ff2828; --run: #00e05a; --stop: #ff7800; --period: #ffe000; --accent: #00dcff;
-    --radius: 14px;
+    --run: #00e05a; --stop: #ff7800; --accent: #00dcff; --radius: 14px;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; background: var(--bg); color: var(--text);
@@ -25,15 +24,51 @@
   input[type=text], input[type=number], select { font: inherit; color: var(--text); background: var(--bg);
     border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; width: 100%; }
   .bar { display: flex; align-items: center; gap: 10px; padding: 4px 0 12px; }
-  .bar h1 { font-size: 18px; margin: 0; flex: 1; }
+  .bar h1 { font-size: 18px; margin: 0; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar select { width: auto; padding: 8px 6px; font-size: 14px; }
   .dot { width: 10px; height: 10px; border-radius: 50%; background: #555; flex: none; }
   .dot.on { background: var(--run); box-shadow: 0 0 8px var(--run); }
   .dot.wait { background: var(--accent); animation: blink 1s infinite; }
   @keyframes blink { 50% { opacity: .2; } }
   .status { color: var(--muted); font-size: 13px; display: flex; flex-wrap: wrap; gap: 4px 14px; margin-bottom: 12px; }
+  .status:empty { display: none; }
   .warn { background: #3a2a00; border: 1px solid #6b5000; color: #ffd76a; border-radius: var(--radius);
     padding: 12px 14px; margin-bottom: 12px; font-size: 14px; }
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; margin-bottom: 12px; }
+  .pm { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .pm button { font-size: 22px; font-weight: 700; padding: 12px 0; }
+  .pm button.plus { background: #1d2530; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .row > * { flex: 1; }
+  .controls { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; }
+  #btnClock { font-size: 20px; padding: 16px; font-weight: 700; }
+  #btnClock.go { background: var(--run); color: #00210d; border-color: transparent; }
+  #btnClock.pause { background: var(--stop); color: #2a1300; border-color: transparent; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
+  label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  .stack > * + * { margin-top: 10px; }
+  details summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; }
+  details summary::-webkit-details-marker { display: none; }
+  details summary::after { content: "+"; color: var(--muted); }
+  details[open] summary::after { content: "−"; }
+  details summary h2 { margin: 0; }
+  details[open] summary { margin-bottom: 12px; }
+  .colors { display: grid; gap: 2px; }
+  .crow { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .crow:last-child { border-bottom: 0; }
+  .crow .cname { flex: 1; }
+  .crow.off .cname { color: var(--muted); text-decoration: line-through; }
+  .crow .show { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); margin: 0; }
+  input[type=color] { width: 36px; height: 30px; border: 1px solid var(--line); border-radius: 6px; padding: 0; background: none; flex: none; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .check { display: flex; align-items: center; gap: 8px; color: var(--text); font-size: 14px; margin: 0; }
+  .hint { font-size: 12px; color: var(--muted); margin: 6px 0 0; }
+  #toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+    background: #222a35; border: 1px solid var(--line); padding: 10px 16px; border-radius: 10px; font-size: 14px;
+    opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 90vw; z-index: 5; }
+  #toast.show { opacity: 1; }
   /* Simulated board: the 80 x 40 LED panel, drawn like the firmware draws it. */
   .sim { padding: 12px; }
   .simhead { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 12px; }
@@ -60,66 +95,39 @@
     .landbar .lclock.pause { background: var(--stop); color: #2a1300; border-color: transparent; }
     #toast { bottom: 70px; }
   }
-  .pm { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
-  .pm button { font-size: 22px; font-weight: 700; padding: 12px 0; }
-  .pm button.plus { background: #1d2530; }
-  .row { display: flex; gap: 8px; align-items: center; }
-  .row > * { flex: 1; }
-  .controls { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; }
-  #btnClock { font-size: 20px; padding: 16px; font-weight: 700; }
-  #btnClock.go { background: var(--run); color: #00210d; border-color: transparent; }
-  #btnClock.pause { background: var(--stop); color: #2a1300; border-color: transparent; }
-  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
-  label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
-  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
-  .stack > * + * { margin-top: 10px; }
-  details summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; }
-  details summary::after { content: "+"; color: var(--muted); }
-  details[open] summary::after { content: "−"; }
-  details summary h2 { margin: 0; }
-  details[open] summary { margin-bottom: 12px; }
-  .colors { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
-  .colors label { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--text); font-size: 14px; }
-  input[type=color] { width: 36px; height: 30px; border: 1px solid var(--line); border-radius: 6px; padding: 0; background: none; flex: none; }
-  input[type=range] { width: 100%; accent-color: var(--accent); }
-  .check { display: flex; align-items: center; gap: 8px; color: var(--text); font-size: 14px; margin: 0; }
-  .hint { font-size: 12px; color: var(--muted); margin: 6px 0 0; }
-  #toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%);
-    background: #222a35; border: 1px solid var(--line); padding: 10px 16px; border-radius: 10px; font-size: 14px;
-    opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 90vw; }
-  #toast.show { opacity: 1; }
 </style>
 </head>
 <body>
 <main>
   <div class="bar">
     <span class="dot" id="dot"></span>
-    <h1 id="boardName">Not connected</h1>
-    <button class="primary" id="btnConnect">Connect</button>
+    <h1 id="boardName"></h1>
+    <select id="lang" aria-label="Language">
+      <option value="auto" data-t="langAuto"></option>
+      <option value="en">English</option>
+      <option value="es">Español</option>
+    </select>
+    <button class="primary" id="btnConnect" data-t="connect"></button>
   </div>
   <div class="status" id="status"></div>
 
-  <div class="warn" id="noBle" hidden>
-    This browser can't use Bluetooth, so only the simulated board works here. To control a board, open this page in <b>Chrome</b> or <b>Edge</b> on Android, Windows, macOS or ChromeOS.
-    On iPhone, use the <b>Bluefy</b> browser, or the BLEScoreboard app.
-  </div>
+  <div class="warn" id="noBle" data-th="noBle" hidden></div>
   <div class="warn" id="oldFw" hidden></div>
 
   <section class="card sim">
     <div class="simhead">
-      <span class="simtitle" id="simTitle">Simulated board</span>
-      <span class="sync"><span class="sdot" id="syncDot"></span><span id="syncText">Simulation only. No board is linked.</span></span>
+      <span class="simtitle" id="simTitle"></span>
+      <span class="sync"><span class="sdot" id="syncDot"></span><span id="syncText"></span></span>
     </div>
-    <div class="panelwrap"><canvas id="panel" width="800" height="400" role="img" aria-label="Simulated board"></canvas></div>
+    <div class="panelwrap"><canvas id="panel" width="800" height="400" role="img"></canvas></div>
     <div class="landbar">
-      <button data-score="home" data-d="-1" aria-label="Home minus">H −</button>
-      <button data-score="home" data-d="1" aria-label="Home plus">H +</button>
-      <button data-per="-1" aria-label="Previous period">◀</button>
-      <button class="lclock go" id="btnClockL">Start</button>
-      <button data-per="1" aria-label="Next period">▶</button>
-      <button data-score="away" data-d="-1" aria-label="Away minus">A −</button>
-      <button data-score="away" data-d="1" aria-label="Away plus">A +</button>
+      <button data-score="home" data-d="-1">H −</button>
+      <button data-score="home" data-d="1">H +</button>
+      <button data-per="-1">◀</button>
+      <button class="lclock go" id="btnClockL"></button>
+      <button data-per="1">▶</button>
+      <button data-score="away" data-d="-1">A −</button>
+      <button data-score="away" data-d="1">A +</button>
     </div>
   </section>
 
@@ -132,71 +140,71 @@
 
   <section class="card stack">
     <div class="controls">
-      <button id="btnClock" class="go">Start</button>
-      <button id="btnReset">Reset clock</button>
+      <button id="btnClock" class="go"></button>
+      <button id="btnReset" data-t="resetClock"></button>
     </div>
     <div class="row">
-      <button id="btnPrevPer">◀ Period</button>
-      <button id="btnNextPer">Period ▶</button>
+      <button id="btnPrevPer" data-t="prevPeriod"></button>
+      <button id="btnNextPer" data-t="nextPeriod"></button>
     </div>
   </section>
 
   <section class="card">
     <details open>
-      <summary><h2>Match</h2></summary>
+      <summary><h2 data-t="match"></h2></summary>
       <div class="stack">
         <div class="grid2">
-          <div><label for="homeName">Home name</label><input type="text" id="homeName" maxlength="20" placeholder="HOME" autocomplete="off"></div>
-          <div><label for="awayName">Away name</label><input type="text" id="awayName" maxlength="20" placeholder="AWAY" autocomplete="off"></div>
+          <div><label for="homeName" data-t="homeName"></label><input type="text" id="homeName" maxlength="20" autocomplete="off"></div>
+          <div><label for="awayName" data-t="awayName"></label><input type="text" id="awayName" maxlength="20" autocomplete="off"></div>
         </div>
         <div class="grid3">
-          <div><label for="minutes">Minutes</label><input type="number" id="minutes" min="1" max="99" inputmode="numeric"></div>
-          <div><label for="periods">Periods</label><input type="number" id="periods" min="1" max="9" inputmode="numeric"></div>
-          <div><label for="unit">Called</label>
-            <select id="unit"><option>PERIOD</option><option>HALF</option><option>QUARTER</option><option>SET</option><option>INNING</option></select></div>
+          <div><label for="minutes" data-t="minutes"></label><input type="number" id="minutes" min="1" max="99" inputmode="numeric"></div>
+          <div><label for="periods" data-t="periods"></label><input type="number" id="periods" min="1" max="9" inputmode="numeric"></div>
+          <div><label for="unit" data-t="unitName"></label><input type="text" id="unit" maxlength="12" list="units" autocomplete="off"></div>
         </div>
+        <datalist id="units"></datalist>
         <div>
-          <label for="brightness">Brightness <span id="brightVal"></span></label>
+          <label for="brightness"><span data-t="brightness"></span> <span id="brightVal"></span></label>
           <input type="range" id="brightness" min="10" max="120">
         </div>
-        <label class="check"><input type="checkbox" id="startAlerts"> Announce game and period starts on the panel</label>
-        <label class="check"><input type="checkbox" id="goalAlerts"> Announce goals on the panel</label>
-        <button id="btnNewMatch">New match (scores 0, period 1)</button>
+        <label class="check"><input type="checkbox" id="startAlerts"> <span data-t="startAlerts"></span></label>
+        <label class="check"><input type="checkbox" id="goalAlerts"> <span data-t="goalAlerts"></span></label>
+        <button id="btnNewMatch" data-t="newMatch"></button>
       </div>
     </details>
   </section>
 
   <section class="card">
     <details>
-      <summary><h2>Panel colors</h2></summary>
+      <summary><h2 data-t="panelColors"></h2></summary>
       <div class="colors" id="colors"></div>
       <div class="row" style="margin-top:12px">
-        <button data-play="game">▶ Game start</button>
-        <button data-play="period">▶ Period start</button>
-        <button data-play="goal">▶ Goal</button>
+        <button data-play="game" data-t="playGame"></button>
+        <button data-play="period" data-t="playPeriod"></button>
+        <button data-play="goal" data-t="playGoal"></button>
       </div>
-      <p class="hint">Plays the alert on the simulated board, and on the board when one is connected.</p>
+      <p class="hint" data-t="playHint"></p>
       <div class="row" style="margin-top:12px">
-        <button id="btnSendColors">Send to board</button>
-        <button id="btnResetColors">Defaults</button>
+        <button id="btnSendColors" data-t="sendColors"></button>
+        <button id="btnResetColors" data-t="resetColors"></button>
       </div>
-      <p class="hint">The board saves colors in its memory. Changes here are sent right away while connected.</p>
+      <p class="hint" data-t="colorsHint"></p>
     </details>
   </section>
 
   <section class="card">
     <details>
-      <summary><h2>Board</h2></summary>
+      <summary><h2 data-t="board"></h2></summary>
       <div class="stack">
         <div>
-          <label for="newName">Rename the board (restarts it)</label>
-          <div class="row"><input type="text" id="newName" maxlength="20" placeholder="Juan's Board" autocomplete="off">
-            <button id="btnRename" style="flex:none">Rename</button></div>
+          <label for="newName" data-t="renameLabel"></label>
+          <div class="row"><input type="text" id="newName" maxlength="20" autocomplete="off">
+            <button id="btnRename" style="flex:none" data-t="rename"></button></div>
         </div>
-        <label class="check"><input type="checkbox" id="ticker"> Hundredths of a second in the last minute</label>
-        <label class="check"><input type="checkbox" id="wake"> Keep this screen on during the match</label>
-        <button id="btnDisconnect">Disconnect</button>
-        <p class="hint">Firmware updates, emoji pictures, panel type and the second board are managed from the phone app.</p>
+        <label class="check"><input type="checkbox" id="ticker"> <span data-t="tickerLabel"></span></label>
+        <label class="check"><input type="checkbox" id="wake"> <span data-t="wakeLabel"></span></label>
+        <button id="btnDisconnect" data-t="disconnect"></button>
+        <p class="hint" data-t="boardHint"></p>
       </div>
     </details>
   </section>
@@ -209,16 +217,83 @@
 const SERVICE = "12345678-1234-1234-1234-123456789012";
 const STATE_CHAR = "87654321-4321-4321-4321-210987654321";
 const CONFIG_CHAR = "87654321-4321-4321-4321-210987654322";
-const CMD = { SET_NAME: 0x01, APPLY: 0x02, COLORS: 0x03, ALERT: 0x04, END_TEXT: 0x08, TICKER: 0x0B, TICKER_COLOR: 0x0D };
-const TICKER_DEFAULT = [255, 40, 40];
+const CMD = { SET_NAME: 0x01, APPLY: 0x02, COLORS: 0x03, ALERT: 0x04, VISIBILITY: 0x05, ALERT_ICON: 0x06,
+  END_TEXT: 0x08, TICKER: 0x0B, ALERT_ICON_BIG: 0x0C, TICKER_COLOR: 0x0D };
 const EXPECTED_PROTOCOL = 12;
+const TICKER_DEFAULT = [255, 40, 40];
 
-// Panel elements in the wire order of the set-colors command.
+// Panel elements in the wire order of the set-colors and visibility commands (PanelElement in the iOS app).
 const ELEMENTS = [
-  ["Timer running", [0, 255, 0]], ["Timer stopped", [255, 120, 0]], ["Period", [255, 255, 0]],
-  ["Home name", [0, 120, 255]], ["Home score", [0, 120, 255]], ["Away name", [255, 40, 40]],
-  ["Away score", [255, 40, 40]], ["Game start alert", [0, 255, 0]], ["Period start alert", [0, 220, 255]],
+  ["timerRunning", [0, 255, 0]], ["timerStopped", [255, 120, 0]], ["period", [255, 255, 0]],
+  ["homeNameEl", [0, 120, 255]], ["homeScore", [0, 120, 255]], ["awayNameEl", [255, 40, 40]],
+  ["awayScore", [255, 40, 40]], ["alertGame", [0, 255, 0]], ["alertPeriod", [0, 220, 255]],
 ];
+const E = { TIMER: 0, TIMER_STOP: 1, PERIOD: 2, HOME_NAME: 3, HOME_SCORE: 4, AWAY_NAME: 5, AWAY_SCORE: 6, ALERT_GAME: 7, ALERT_PERIOD: 8 };
+/** The timer has one switch for both of its colors, kept on the running row. */
+const visKey = (i) => (i === E.TIMER_STOP ? E.TIMER : i);
+
+// ---------- Languages (English and Spanish, like the iOS app) ----------
+const STRINGS = {
+  en: {
+    langAuto: "Auto", connect: "Connect", notConnected: "Not connected", connecting: "Connecting…", reconnecting: "Reconnecting…",
+    noBle: "This browser can't use Bluetooth, so only the simulated board works here. To control a board, open this page in <b>Chrome</b> or <b>Edge</b> on Android, Windows, macOS or ChromeOS. On iPhone, use the <b>Bluefy</b> browser, or the BLEScoreboard app.",
+    oldFw: (p) => `This board runs an older firmware (protocol ${p}). Update it from the phone app for every feature to work.`,
+    battery: "Battery", low: "low", firmware: "Firmware", secondBoard: "Second board",
+    simulated: "Simulated board", linkedBoard: "Linked board", simOnly: "Simulation only. No board is linked.",
+    waiting: "Waiting for the board", inSync: "Board in sync", catchingUp: "Board is catching up",
+    start: "Start", pause: "Pause", resume: "Resume", finished: "Finished", resetClock: "Reset clock",
+    prevPeriod: "◀ Period", nextPeriod: "Period ▶", match: "Match", homeName: "Home name", awayName: "Away name",
+    minutes: "Minutes", periods: "Periods", unitName: "Unit name", brightness: "Brightness",
+    startAlerts: "Announce game and period starts on the panel", goalAlerts: "Announce goals on the panel",
+    newMatch: "New match (scores 0, period 1)", newMatchConfirm: "Start a new match? Scores go back to 0.",
+    panelColors: "Panel colors", show: "Show",
+    timerRunning: "Timer (running)", timerStopped: "Timer (stopped)", period: "Period", homeNameEl: "Home name", homeScore: "Home score",
+    awayNameEl: "Away name", awayScore: "Away score", alertGame: "Game start alert", alertPeriod: "Period start alert", hundredths: "Hundredths",
+    playGame: "▶ Game start", playPeriod: "▶ Period start", playGoal: "▶ Goal",
+    playHint: "Plays the alert on the simulated board, and on the board when one is connected. Goals use the game start alert's color and switch.",
+    sendColors: "Send to board", resetColors: "Defaults",
+    colorsHint: "The board saves colors and hidden elements in its memory. They are sent every time you connect, so the board looks like the simulated board.",
+    board: "Board", renameLabel: "Rename the board (restarts it)", rename: "Rename", renamePlaceholder: "Juan's Board",
+    tickerLabel: "Hundredths of a second in the last minute", wakeLabel: "Keep this screen on during the match",
+    disconnect: "Disconnect", boardHint: "Firmware updates, emoji pictures, panel type and the second board are managed from the phone app.",
+    lost: "Lost the board. Tap Connect to try again.", nameRejected: "The board rejected that name.",
+    renamed: "Renamed. The board is restarting…", noColors: "This board's firmware can't set colors.",
+    colorsSent: "Colors sent", connectFirst: "Connect a board first", badName: "Use 1-20 plain characters (no accents or emoji).",
+    periodOver: (ord, unit) => `End of the ${ord} ${unit.toLowerCase()}`, fullTimeToast: "Full time",
+    // Panel texts (ASCII capitals; the panel font has no accents)
+    HOME: "HOME", AWAY: "AWAY", unitDefault: "Period", units: ["Period", "Half", "Quarter", "Set", "Inning"],
+    FULL_TIME: "FULL TIME", goalBy: (name) => `GOAL BY ${name}`,
+  },
+  es: {
+    langAuto: "Auto", connect: "Conectar", notConnected: "Sin conectar", connecting: "Conectando…", reconnecting: "Reconectando…",
+    noBle: "Este navegador no puede usar Bluetooth, así que aquí solo funciona el tablero simulado. Para controlar un tablero, abre esta página en <b>Chrome</b> o <b>Edge</b> en Android, Windows, macOS o ChromeOS. En iPhone, usa el navegador <b>Bluefy</b> o la app BLEScoreboard.",
+    oldFw: (p) => `Este tablero tiene un firmware antiguo (protocolo ${p}). Actualízalo desde la app del teléfono para que todo funcione.`,
+    battery: "Batería", low: "baja", firmware: "Firmware", secondBoard: "Segundo tablero",
+    simulated: "Tablero simulado", linkedBoard: "Tablero vinculado", simOnly: "Solo simulación. No hay tablero vinculado.",
+    waiting: "Esperando al tablero", inSync: "Tablero sincronizado", catchingUp: "El tablero se está poniendo al día",
+    start: "Iniciar", pause: "Pausar", resume: "Reanudar", finished: "Terminado", resetClock: "Reiniciar reloj",
+    prevPeriod: "◀ Periodo", nextPeriod: "Periodo ▶", match: "Partido", homeName: "Nombre local", awayName: "Nombre visitante",
+    minutes: "Minutos", periods: "Periodos", unitName: "Nombre del periodo", brightness: "Brillo",
+    startAlerts: "Anunciar en el panel el inicio del partido y de cada periodo", goalAlerts: "Anunciar los goles en el panel",
+    newMatch: "Nuevo partido (marcador 0, periodo 1)", newMatchConfirm: "¿Empezar un nuevo partido? El marcador vuelve a 0.",
+    panelColors: "Colores del panel", show: "Mostrar",
+    timerRunning: "Reloj (en marcha)", timerStopped: "Reloj (detenido)", period: "Periodo", homeNameEl: "Nombre local", homeScore: "Marcador local",
+    awayNameEl: "Nombre visitante", awayScore: "Marcador visitante", alertGame: "Alerta de inicio de partido", alertPeriod: "Alerta de inicio de periodo", hundredths: "Centésimas",
+    playGame: "▶ Inicio de partido", playPeriod: "▶ Inicio de periodo", playGoal: "▶ Gol",
+    playHint: "Reproduce la alerta en el tablero simulado y, si hay uno conectado, en el tablero. Los goles usan el color y el interruptor de la alerta de inicio de partido.",
+    sendColors: "Enviar al tablero", resetColors: "Predeterminados",
+    colorsHint: "El tablero guarda en su memoria los colores y los elementos ocultos. Se envían cada vez que te conectas, para que el tablero se vea como el simulado.",
+    board: "Tablero", renameLabel: "Cambiar el nombre del tablero (se reinicia)", rename: "Cambiar", renamePlaceholder: "Tablero de Juan",
+    tickerLabel: "Centésimas de segundo en el último minuto", wakeLabel: "Mantener la pantalla encendida durante el partido",
+    disconnect: "Desconectar", boardHint: "Las actualizaciones del firmware, los emojis, el tipo de panel y el segundo tablero se gestionan desde la app del teléfono.",
+    lost: "Se perdió el tablero. Toca Conectar para volver a intentarlo.", nameRejected: "El tablero rechazó ese nombre.",
+    renamed: "Nombre cambiado. El tablero se está reiniciando…", noColors: "El firmware de este tablero no puede cambiar los colores.",
+    colorsSent: "Colores enviados", connectFirst: "Primero conecta un tablero", badName: "Usa de 1 a 20 caracteres simples (sin acentos ni emojis).",
+    periodOver: (ord, unit) => `Fin del ${ord} ${unit.toLowerCase()}`, fullTimeToast: "Fin del partido",
+    HOME: "LOCAL", AWAY: "VISITA", unitDefault: "Tiempo", units: ["Tiempo", "Periodo", "Cuarto", "Set", "Entrada"],
+    FULL_TIME: "FIN DEL PARTIDO", goalBy: (name) => `GOL DE ${name}`,
+  },
+};
 
 const $ = (id) => document.getElementById(id);
 const store = {
@@ -229,38 +304,51 @@ const store = {
 // ---------- Match state ----------
 const S = Object.assign({
   homeName: "", awayName: "", homeScore: 0, awayScore: 0,
-  period: 1, totalPeriods: 2, minutes: 10, unit: "PERIOD",
+  period: 1, totalPeriods: 2, minutes: 10, unit: null,
   timerMin: 10, timerSec: 0, running: false, endAt: 0,
   brightness: 60, startAlerts: true, goalAlerts: true, ticker: true, wake: false,
-  colors: null,            // null: leave the board's saved colors alone
-  tickerColor: null,       // null: leave the board's saved hundredths color alone
+  colors: null, tickerColor: null, visible: null, lang: "auto",
 }, store.get("state", {}));
+if (!Array.isArray(S.colors) || S.colors.length !== 9) S.colors = ELEMENTS.map((e) => e[1].slice());
+if (!Array.isArray(S.visible) || S.visible.length !== 9) S.visible = new Array(9).fill(true);
+if (!S.tickerColor) S.tickerColor = TICKER_DEFAULT.slice();
 const save = () => store.set("state", S);
+
+/** "es" or "en": the language picked here, or the browser's own. */
+const langCode = (pick = S.lang) => (pick === "auto" ? ((navigator.language || "en").toLowerCase().startsWith("es") ? "es" : "en") : pick);
+const T = (key, ...args) => { const v = STRINGS[langCode()][key] ?? STRINGS.en[key]; return typeof v === "function" ? v(...args) : v; };
+if (!S.unit) S.unit = T("unitDefault");
 
 // ---------- Text helpers ----------
 /** The panel font is ASCII only: strip accents, drop anything else and the "|" separator. */
 function panelSafe(text) {
-  return text.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\x20-\x7E]|\|/g, "");
+  return String(text).normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\x20-\x7E]|\|/g, "");
 }
+/** "1st", "2nd" in English; "1er", "2do", "3er", "4to" in Spanish (the unit names are masculine), like the iOS app. */
 function ordinal(n) {
-  const s = n % 100 >= 11 && n % 100 <= 13 ? "TH" : ({ 1: "ST", 2: "ND", 3: "RD" }[n % 10] || "TH");
+  if (langCode() === "es") return ({ 1: "1er", 2: "2do", 3: "3er", 4: "4to", 5: "5to", 6: "6to", 7: "7mo", 8: "8vo", 9: "9no", 10: "10mo" })[n] || `${n}.`;
+  const s = n % 100 >= 11 && n % 100 <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" }[n % 10] || "th");
   return n + s;
 }
-const alertLimit = () => ((ble.protocol ?? 0) >= 8 ? 32 : 16);
+const unitText = () => panelSafe(S.unit).trim() || panelSafe(T("unitDefault"));
+const periodAnnouncement = (n) => `${ordinal(n)} ${unitText()}`;
+/** A team name as the panel shows it: ASCII capitals, up to 20 characters, HOME / AWAY when empty. */
+const panelName = (side) => panelSafe(side === "home" ? S.homeName : S.awayName).trim().toUpperCase().slice(0, 20) || T(side === "home" ? "HOME" : "AWAY");
+const alertLimit = () => ((ble.protocol ?? 99) >= 8 ? 32 : 16);
 function alertText(text) { return panelSafe(text).toUpperCase().replace(/\s+/g, " ").trim().slice(0, alertLimit()); }
 const enc = (s) => new TextEncoder().encode(s);
 const pad2 = (n) => String(n).padStart(2, "0");
 const rgb565 = ([r, g, b]) => ((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3);
 const hexToRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const rgbToHex = (c) => "#" + c.map((v) => v.toString(16).padStart(2, "0")).join("");
+const shown = (i) => S.visible[visKey(i)] !== false;
 
-/** The 8-byte state header plus "home|away|ratio|label", as the iOS app sends it. */
+/** The 8-byte state header plus "home|away|ratio|label". The names are exactly what the simulated board shows. */
 function buildStatePacket() {
   const head = [S.homeScore, S.awayScore, S.period, S.brightness, S.timerMin, S.timerSec, S.running ? 1 : 0, S.totalPeriods]
     .map((v) => Math.max(0, Math.min(255, v | 0)));
-  const names = [S.homeName, S.awayName].map((n) => panelSafe(n).slice(0, 20));
-  const initial = (S.unit.match(/[A-Z]/) || ["P"])[0];
-  const text = [...names, `${S.period}/${S.totalPeriods}`, `${initial}${S.period} ${pad2(S.timerMin)}:${pad2(S.timerSec)}`].join("|");
+  const initial = (unitText().toUpperCase().match(/[A-Z]/) || ["P"])[0];
+  const text = [panelName("home"), panelName("away"), `${S.period}/${S.totalPeriods}`, `${initial}${S.period} ${pad2(S.timerMin)}:${pad2(S.timerSec)}`].join("|");
   const body = enc(text);
   const out = new Uint8Array(8 + body.length);
   out.set(head, 0); out.set(body, 8);
@@ -268,7 +356,8 @@ function buildStatePacket() {
 }
 
 // ---------- Bluetooth ----------
-const ble = { device: null, state: null, config: null, protocol: null, intentional: false, retries: 0, chain: Promise.resolve(), dirty: false };
+const ble = { device: null, state: null, config: null, protocol: null, intentional: false, retries: 0,
+  chain: Promise.resolve(), dirty: false, boardClock: null, mode: "off" };
 
 /** Web Bluetooth allows one GATT operation at a time, so every write goes through this queue. */
 function enqueue(fn) {
@@ -292,42 +381,44 @@ async function connect() {
   if (!navigator.bluetooth) return;
   try {
     const device = await navigator.bluetooth.requestDevice({ filters: [{ services: [SERVICE] }] });
-    ble.device = device; ble.intentional = false;
+    if (ble.device && ble.device !== device) ble.device.removeEventListener("gattserverdisconnected", onDisconnected);
+    ble.device = device; ble.intentional = false; ble.retries = 0;
     device.addEventListener("gattserverdisconnected", onDisconnected);
     await openGatt();
   } catch (e) {
     if (e.name !== "NotFoundError") toast(e.message);   // NotFoundError: the user closed the picker
-    setConn("off");
+    if (!ble.state) setConn("off");
   }
 }
 
 async function openGatt() {
-  setConn("wait", "Connecting…");
+  setConn("wait", T("connecting"));
   const server = await ble.device.gatt.connect();
   const service = await server.getPrimaryService(SERVICE);
-  ble.state = await service.getCharacteristic(STATE_CHAR);
-  ble.config = await service.getCharacteristic(CONFIG_CHAR).catch(() => null);
-  ble.state.addEventListener("characteristicvaluechanged", onTelemetry);
-  await ble.state.startNotifications();
-  if (ble.config) {
-    ble.config.addEventListener("characteristicvaluechanged", onConfigReply);
-    await ble.config.startNotifications();
+  const state = await service.getCharacteristic(STATE_CHAR);
+  const config = await service.getCharacteristic(CONFIG_CHAR).catch(() => null);
+  state.addEventListener("characteristicvaluechanged", onTelemetry);
+  await state.startNotifications();
+  if (config) {
+    config.addEventListener("characteristicvaluechanged", onConfigReply);
+    await config.startNotifications();
   }
-  ble.retries = 0;
+  ble.state = state; ble.config = config; ble.retries = 0; telemetrySeen = false;
   setConn("on");
-  if (S.colors) sendColors();
+  // Like the iOS app: the page is in charge, so the board gets everything the simulated board shows.
+  sendColors(); sendVisibility();
   syncBoard();
 }
 
 function onDisconnected() {
-  ble.state = null; ble.config = null; ble.protocol = null; ble.dirty = false;
+  ble.state = null; ble.config = null; ble.protocol = null; ble.dirty = false; ble.boardClock = null;
   ble.chain = Promise.resolve();
   if (ble.intentional || !ble.device) { setConn("off"); return; }
   // Accidental drop: the board waits 30 s for us, so retry for a while. The clock keeps running here.
   if (ble.retries++ < 8) {
-    setConn("wait", "Reconnecting…");
-    setTimeout(() => openGatt().catch(onDisconnected), 1500 * Math.min(ble.retries, 4));
-  } else { setConn("off"); toast("Lost the board. Tap Connect to try again."); }
+    setConn("wait", T("reconnecting"));
+    setTimeout(() => { if (!ble.intentional) openGatt().catch(onDisconnected); }, 1500 * Math.min(ble.retries, 4));
+  } else { setConn("off"); toast(T("lost")); }
 }
 
 function disconnect() {
@@ -335,52 +426,63 @@ function disconnect() {
   if (ble.device?.gatt.connected) ble.device.gatt.disconnect(); else setConn("off");
 }
 
-let telemetrySeen = false;
+const bytesOf = (dv) => new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength);
+let telemetrySeen = false, lastTelemetry = null;
 function onTelemetry(ev) {
-  const d = new Uint8Array(ev.target.value.buffer);
+  const d = bytesOf(ev.target.value).slice();
   if (d.length < 5) return;
   const proto = d.length >= 7 ? d[6] : 1;
   const firstTime = !telemetrySeen;
-  telemetrySeen = true; ble.protocol = proto;
+  telemetrySeen = true; ble.protocol = proto; lastTelemetry = d;
   ble.boardClock = { total: d[0] * 60 + d[1], running: d[2] === 1, period: d[3], at: Date.now() };
-  const parts = [`Battery ${Math.min(d[4], 100)}%${d.length >= 6 && d[5] & 1 ? " (low)" : ""}`];
-  if (d.length >= 10) parts.push(`Firmware ${d[7]}.${d[8]}.${d[9]}`);
-  if (d.length >= 11 && d[10] >= 1 && d[10] <= 100) parts.push(`Second board ${d[10]}%`);
+  showTelemetry();
+  if (firstTime) {
+    // Now the protocol is known: send what depends on it.
+    sendEndText();
+    if (proto >= 12) writeConfig([CMD.TICKER, S.ticker ? 1 : 0]);
+    sendTickerColor();
+    // The page has no goal pictures: clear any left on the board so its goal alert looks like the simulated one.
+    if (proto >= 6) writeConfig([CMD.ALERT_ICON]);
+    if (proto >= 12) writeConfig([CMD.ALERT_ICON_BIG]);
+  }
+  updateSync();
+}
+function showTelemetry() {
+  const d = lastTelemetry;
+  if (!d || !ble.state) { $("status").innerHTML = ""; $("oldFw").hidden = true; return; }
+  const parts = [`${T("battery")} ${Math.min(d[4], 100)}%${d.length >= 6 && d[5] & 1 ? ` (${T("low")})` : ""}`];
+  if (d.length >= 10) parts.push(`${T("firmware")} ${d[7]}.${d[8]}.${d[9]}`);
+  if (d.length >= 11 && d[10] >= 1 && d[10] <= 100) parts.push(`${T("secondBoard")} ${d[10]}%`);
   $("status").innerHTML = parts.map((p) => `<span>${p}</span>`).join("");
   const old = $("oldFw");
-  old.hidden = proto >= EXPECTED_PROTOCOL;
-  old.textContent = `This board runs an older firmware (protocol ${proto}). Update it from the phone app for every feature to work.`;
-  if (firstTime) {
-    if (proto >= 9) writeConfig([CMD.END_TEXT, ...enc("FULL TIME")]);
-    if (proto >= 12) writeConfig([CMD.TICKER, S.ticker ? 1 : 0]);
-    if (S.tickerColor) sendTickerColor();
-  }
+  old.hidden = ble.protocol >= EXPECTED_PROTOCOL;
+  old.textContent = T("oldFw", ble.protocol);
 }
 
 function onConfigReply(ev) {
-  const d = new Uint8Array(ev.target.value.buffer);
+  const d = bytesOf(ev.target.value);
   if (d.length < 2) return;
   const [cmd, status] = d;
   if (cmd === CMD.SET_NAME) {
-    if (status === 0) writeConfig([CMD.APPLY]); else toast("The board rejected that name.");
+    if (status === 0) writeConfig([CMD.APPLY]); else toast(T("nameRejected"));
   } else if (cmd === CMD.APPLY && status === 0) {
-    toast("Renamed. The board is restarting…");
+    toast(T("renamed"));
   } else if (cmd === CMD.COLORS && status !== 0) {
-    toast("This board's firmware can't set colors.");
+    toast(T("noColors"));
   }
 }
 
 function setConn(mode, text) {
+  ble.mode = mode;
   $("dot").className = "dot" + (mode === "on" ? " on" : mode === "wait" ? " wait" : "");
-  if (mode === "on") $("boardName").textContent = ble.device?.name || "Scoreboard";
-  else if (mode === "wait") $("boardName").textContent = text;
-  else { $("boardName").textContent = "Not connected"; $("status").innerHTML = ""; $("oldFw").hidden = true; telemetrySeen = false; }
+  $("boardName").textContent = mode === "on" ? (ble.device?.name || T("linkedBoard")) : mode === "wait" ? text : T("notConnected");
+  if (mode === "off") { lastTelemetry = null; ble.boardClock = null; }
+  showTelemetry();
   $("btnConnect").hidden = mode !== "off";
   $("btnDisconnect").disabled = mode === "off";
   $("btnRename").disabled = mode !== "on";
-  if (mode === "off") ble.boardClock = null;
   const title = $("simTitle");
-  title.textContent = mode === "on" ? (ble.device?.name || "Linked board") : "Simulated board";
+  title.textContent = mode === "on" ? (ble.device?.name || T("linkedBoard")) : T("simulated");
   title.classList.toggle("linked", mode === "on");
   updateSync();
 }
@@ -393,27 +495,30 @@ function updateSync() {
     const boardNow = b.running ? Math.max(0, b.total - Math.floor((Date.now() - b.at) / 1000)) : b.total;
     const inSync = Math.abs(boardNow - (S.timerMin * 60 + S.timerSec)) <= 3 && b.period === S.period;
     dot.className = "sdot " + (inSync ? "ok" : "lag");
-    text.textContent = inSync ? "Board in sync" : "Board is catching up";
+    text.textContent = T(inSync ? "inSync" : "catchingUp");
   } else {
     dot.className = "sdot";
-    text.textContent = ble.state ? "Waiting for the board" : ble.device && !ble.intentional ? "Reconnecting…" : "Simulation only. No board is linked.";
+    text.textContent = ble.state ? T("waiting") : ble.mode === "wait" ? T("reconnecting") : T("simOnly");
   }
 }
 
 // ---------- Alerts ----------
-/** Plays the alert on the simulated board and, when a board is linked, on the board too. */
+/** Plays the alert on the simulated board and, when a board is linked, on the board too. Goals use the game start alert's color and switch. */
 function sendAlert(type, text) {
+  const element = type === 2 ? E.ALERT_PERIOD : E.ALERT_GAME;
+  if (!shown(element)) return;                          // this alert is switched off, on the board too
   const t = alertText(text);
   if (!t) return;
-  const c = currentColors();
-  playOnPanel(t, type === 2 ? c[8] : c[7]);       // goal alerts share the game start alert's color, like the firmware
-  if (ble.config) writeConfig([CMD.ALERT, type, ...enc(t)]);
+  playOnPanel(t, S.colors[element]);
+  if (ble.config) writeConfig([CMD.ALERT, type === 3 && (ble.protocol ?? 0) < 6 ? 1 : type, ...enc(t)]);
 }
 function announceStart() {
   if (!S.startAlerts) return;
-  const label = `${ordinal(S.period)} ${S.unit}`;
-  sendAlert(S.period === 1 ? 1 : 2, label);
+  sendAlert(S.period === 1 ? 1 : 2, periodAnnouncement(S.period));
 }
+function goalAlert(side) { sendAlert(3, T("goalBy", panelName(side))); }
+/** The board announces the end of the match by itself (protocol 9), in the page's language. */
+function sendEndText() { if ((ble.protocol ?? 0) >= 9) writeConfig([CMD.END_TEXT, ...enc(alertText(T("FULL_TIME")))]); }
 
 // ---------- Clock ----------
 let tickTimer = null;
@@ -445,11 +550,15 @@ function tick() {
   // Period over: the clock stops and shows the next period, ready to start.
   S.running = false; S.endAt = 0;
   clearInterval(tickTimer); tickTimer = null;
-  if (S.period < S.totalPeriods) { S.period++; S.timerMin = S.minutes; S.timerSec = 0; toast(`End of the ${ordinal(S.period - 1).toLowerCase()} ${S.unit.toLowerCase()}`); }
-  else {
-    S.timerMin = 0; S.timerSec = 0; toast("Full time");
-    // Boards with protocol 9 or later scroll the end text by themselves; the simulator does the same.
-    if (ble.config && (ble.protocol ?? 0) < 9) sendAlert(1, "FULL TIME"); else playOnPanel("FULL TIME", currentColors()[7]);
+  if (S.period < S.totalPeriods) {
+    toast(T("periodOver", ordinal(S.period), unitText()));
+    S.period++; S.timerMin = S.minutes; S.timerSec = 0;
+  } else {
+    S.timerMin = 0; S.timerSec = 0; toast(T("fullTimeToast"));
+    // Boards with protocol 9 or later scroll the end text by themselves; the simulated board does the same.
+    if (shown(E.ALERT_GAME)) {
+      if (ble.config && (ble.protocol ?? 0) < 9) sendAlert(1, T("FULL_TIME")); else playOnPanel(T("FULL_TIME"), S.colors[E.ALERT_GAME]);
+    }
   }
   syncBoard(); keepAwake();
   if (navigator.vibrate) navigator.vibrate([300, 150, 300]);
@@ -460,7 +569,7 @@ function setPeriod(p) {
   if (target === S.period) return;
   S.period = target; S.running = false; S.endAt = 0; clearInterval(tickTimer); tickTimer = null;
   S.timerMin = S.minutes; S.timerSec = 0;
-  syncBoard();
+  syncBoard(); keepAwake();
 }
 
 // ---------- Screen wake lock ----------
@@ -477,53 +586,58 @@ async function keepAwake() {
   } catch {}
 }
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible") { tick(); keepAwake(); }
+  if (document.visibilityState === "visible") { tick(); keepAwake(); updateSync(); }
 });
 
-// ---------- Colors ----------
-function currentColors() { return S.colors || ELEMENTS.map((e) => e[1]); }
+// ---------- Colors and visibility ----------
 function sendColors() {
   if (!ble.config) return;
   const bytes = [CMD.COLORS];
-  for (const c of currentColors()) { const v = rgb565(c); bytes.push(v >> 8, v & 0xFF); }
+  for (const c of S.colors) { const v = rgb565(c); bytes.push(v >> 8, v & 0xFF); }
   writeConfig(bytes);
+}
+/** Bit i set shows element i; the timer's stopped bit follows its running bit. */
+function visibilityMask() { let m = 0; for (let i = 0; i < 9; i++) if (shown(i)) m |= 1 << i; return m; }
+function sendVisibility() {
+  if (!ble.config || (ble.protocol !== null && ble.protocol < 4)) return;
+  const m = visibilityMask();
+  writeConfig([CMD.VISIBILITY, m & 0xFF, m >> 8]);
+}
+function sendTickerColor() {
+  if (!ble.config || (ble.protocol ?? 0) < 12) return;
+  const v = rgb565(S.tickerColor);
+  writeConfig([CMD.TICKER_COLOR, v >> 8, v & 0xFF]);
 }
 let colorTimer = null;
 function buildColors() {
   const box = $("colors"); box.innerHTML = "";
-  currentColors().forEach((c, i) => {
-    const l = document.createElement("label");
-    const inp = document.createElement("input");
-    inp.type = "color"; inp.value = rgbToHex(c);
-    inp.addEventListener("input", () => {
-      S.colors = currentColors().map((x) => x.slice());
-      S.colors[i] = hexToRgb(inp.value);
-      save(); applyPreviewColors();
-      clearTimeout(colorTimer); colorTimer = setTimeout(sendColors, 250);
-    });
-    l.append(inp, ELEMENTS[i][0]);
-    box.append(l);
-  });
-  // The hundredths of the last minute have their own command (protocol 12).
-  const l = document.createElement("label"), inp = document.createElement("input");
-  inp.type = "color"; inp.value = rgbToHex(S.tickerColor || TICKER_DEFAULT);
-  inp.addEventListener("input", () => {
-    S.tickerColor = hexToRgb(inp.value); save();
-    clearTimeout(colorTimer); colorTimer = setTimeout(sendTickerColor, 250);
-  });
-  l.append(inp, "Hundredths");
-  box.append(l);
-}
-function applyPreviewColors() {}     // the simulated board reads the colors on every frame
-function sendTickerColor() {
-  if (!ble.config || (ble.protocol ?? 0) < 12) return;
-  const v = rgb565(S.tickerColor || TICKER_DEFAULT);
-  writeConfig([CMD.TICKER_COLOR, v >> 8, v & 0xFF]);
+  const addRow = (name, color, onColor, visIndex) => {
+    const row = document.createElement("div"); row.className = "crow";
+    const inp = document.createElement("input"); inp.type = "color"; inp.value = rgbToHex(color);
+    inp.addEventListener("input", () => { onColor(hexToRgb(inp.value)); save(); });
+    const nm = document.createElement("span"); nm.className = "cname"; nm.textContent = name;
+    row.append(inp, nm);
+    if (visIndex !== undefined) {
+      const lab = document.createElement("label"); lab.className = "show";
+      const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = shown(visIndex);
+      row.classList.toggle("off", !cb.checked);
+      cb.addEventListener("change", () => {
+        S.visible[visIndex] = cb.checked; row.classList.toggle("off", !cb.checked); save(); sendVisibility();
+      });
+      lab.append(cb, T("show")); row.append(lab);
+    }
+    box.append(row);
+  };
+  ELEMENTS.forEach(([key], i) => addRow(T(key), S.colors[i], (c) => {
+    S.colors[i] = c; clearTimeout(colorTimer); colorTimer = setTimeout(sendColors, 250);
+  }, i === E.TIMER_STOP ? undefined : i));
+  // The hundredths of the last minute have their own command (protocol 12); they follow the timer's switch.
+  addRow(T("hundredths"), S.tickerColor, (c) => { S.tickerColor = c; clearTimeout(colorTimer); colorTimer = setTimeout(sendTickerColor, 250); });
 }
 
 // ---------- UI ----------
 function render() {
-  const label = S.running ? "Pause" : (S.timerMin * 60 + S.timerSec === 0 ? "Finished" : fullLength() ? "Start" : "Resume");
+  const label = S.running ? T("pause") : (S.timerMin * 60 + S.timerSec === 0 ? T("finished") : fullLength() ? T("start") : T("resume"));
   const done = !S.running && S.timerMin * 60 + S.timerSec === 0;
   const b = $("btnClock"), bl = $("btnClockL");
   b.textContent = bl.textContent = label;
@@ -533,8 +647,22 @@ function render() {
   $("btnPrevPer").disabled = S.period <= 1;
   $("btnNextPer").disabled = S.period >= S.totalPeriods;
   document.querySelectorAll("[data-per]").forEach((x) => { x.disabled = +x.dataset.per < 0 ? S.period <= 1 : S.period >= S.totalPeriods; });
-  updateSync();
   $("brightVal").textContent = Math.round((S.brightness - 10) / 110 * 100) + "%";
+  updateSync();
+}
+
+/** Puts every text of the page in the chosen language. */
+function applyLanguage() {
+  document.documentElement.lang = langCode();
+  document.querySelectorAll("[data-t]").forEach((el) => { el.textContent = T(el.dataset.t); });
+  document.querySelectorAll("[data-th]").forEach((el) => { el.innerHTML = T(el.dataset.th); });
+  $("homeName").placeholder = T("HOME"); $("awayName").placeholder = T("AWAY");
+  $("unit").placeholder = T("unitDefault"); $("newName").placeholder = T("renamePlaceholder");
+  $("units").innerHTML = T("units").map((u) => `<option value="${u}">`).join("");
+  $("panel").setAttribute("aria-label", T("simulated"));
+  buildColors();
+  setConn(ble.mode, ble.mode === "wait" ? T(ble.retries ? "reconnecting" : "connecting") : undefined);
+  render();
 }
 
 let toastTimer = null;
@@ -546,9 +674,16 @@ function toast(msg) {
 function bindInputs() {
   $("homeName").value = S.homeName; $("awayName").value = S.awayName;
   $("minutes").value = S.minutes; $("periods").value = S.totalPeriods; $("unit").value = S.unit;
-  $("brightness").value = S.brightness;
+  $("brightness").value = S.brightness; $("lang").value = S.lang;
   for (const k of ["startAlerts", "goalAlerts", "ticker", "wake"]) $(k).checked = S[k];
 
+  $("lang").addEventListener("change", (e) => {
+    const before = T("unitDefault");
+    S.lang = e.target.value;
+    // The default unit name follows the language, a name the user typed stays (like the iOS app).
+    if (!S.unit.trim() || S.unit === before) { S.unit = T("unitDefault"); $("unit").value = S.unit; }
+    applyLanguage(); sendEndText(); syncBoard();
+  });
   $("homeName").addEventListener("input", (e) => { S.homeName = e.target.value; syncBoard(); });
   $("awayName").addEventListener("input", (e) => { S.awayName = e.target.value; syncBoard(); });
   $("minutes").addEventListener("change", (e) => {
@@ -561,7 +696,7 @@ function bindInputs() {
     const v = Math.min(9, Math.max(1, parseInt(e.target.value) || 2)); e.target.value = v;
     S.totalPeriods = v; if (S.period > v) S.period = v; syncBoard();
   });
-  $("unit").addEventListener("change", (e) => { S.unit = e.target.value; syncBoard(); });
+  $("unit").addEventListener("input", (e) => { S.unit = e.target.value; syncBoard(); });
   $("brightness").addEventListener("input", (e) => { S.brightness = +e.target.value; syncBoard(); });
   $("startAlerts").addEventListener("change", (e) => { S.startAlerts = e.target.checked; save(); });
   $("goalAlerts").addEventListener("change", (e) => { S.goalAlerts = e.target.checked; save(); });
@@ -572,14 +707,11 @@ function bindInputs() {
   $("wake").addEventListener("change", (e) => { S.wake = e.target.checked; save(); keepAwake(); });
 
   document.querySelectorAll("[data-score]").forEach((btn) => btn.addEventListener("click", () => {
-    const key = btn.dataset.score + "Score", d = +btn.dataset.d;
+    const side = btn.dataset.score, key = side + "Score", d = +btn.dataset.d;
     const v = Math.min(99, Math.max(0, S[key] + d));
     if (v === S[key]) return;
     S[key] = v; syncBoard();
-    if (d > 0 && S.goalAlerts) {
-      const name = panelSafe(btn.dataset.score === "home" ? S.homeName : S.awayName).trim() || btn.dataset.score.toUpperCase();
-      sendAlert((ble.protocol ?? 0) >= 6 ? 3 : 1, `GOAL ${name}`);
-    }
+    if (d > 0 && S.goalAlerts) goalAlert(side);
   }));
   const toggleClock = () => (S.running ? stopClock() : startClock());
   $("btnClock").addEventListener("click", toggleClock);
@@ -587,31 +719,38 @@ function bindInputs() {
   document.querySelectorAll("[data-per]").forEach((x) => x.addEventListener("click", () => setPeriod(S.period + +x.dataset.per)));
   document.querySelectorAll("[data-play]").forEach((x) => x.addEventListener("click", () => {
     const kind = x.dataset.play;
-    if (kind === "game") sendAlert(1, `1ST ${S.unit}`);
-    else if (kind === "period") sendAlert(2, `2ND ${S.unit}`);
-    else sendAlert((ble.protocol ?? 0) >= 6 ? 3 : 1, `GOAL ${panelSafe(S.homeName).trim() || "HOME"}`);
+    if (kind === "game") sendAlert(1, periodAnnouncement(1));
+    else if (kind === "period") sendAlert(2, periodAnnouncement(2));
+    else goalAlert("home");
   }));
   $("btnReset").addEventListener("click", () => { stopClock(); S.timerMin = S.minutes; S.timerSec = 0; syncBoard(); });
   $("btnPrevPer").addEventListener("click", () => setPeriod(S.period - 1));
   $("btnNextPer").addEventListener("click", () => setPeriod(S.period + 1));
   $("btnNewMatch").addEventListener("click", () => {
-    if (!confirm("Start a new match? Scores go back to 0.")) return;
+    if (!confirm(T("newMatchConfirm"))) return;
     stopClock(); S.homeScore = 0; S.awayScore = 0; S.period = 1; S.timerMin = S.minutes; S.timerSec = 0; syncBoard();
   });
   $("btnConnect").addEventListener("click", connect);
   $("btnDisconnect").addEventListener("click", disconnect);
-  $("btnSendColors").addEventListener("click", () => { S.colors = currentColors(); save(); sendColors(); toast(ble.config ? "Colors sent" : "Connect a board first"); });
-  $("btnResetColors").addEventListener("click", () => { S.colors = ELEMENTS.map((e) => e[1]); save(); buildColors(); sendColors(); });
+  $("btnSendColors").addEventListener("click", () => {
+    if (!ble.config) { toast(T("connectFirst")); return; }
+    sendColors(); sendVisibility(); sendTickerColor(); toast(T("colorsSent"));
+  });
+  $("btnResetColors").addEventListener("click", () => {
+    S.colors = ELEMENTS.map((e) => e[1].slice()); S.tickerColor = TICKER_DEFAULT.slice(); save();
+    buildColors(); sendColors(); sendTickerColor();
+  });
   $("btnRename").addEventListener("click", () => {
     const name = $("newName").value.trim();
-    if (!/^[\x20-\x7E]{1,20}$/.test(name)) { toast("Use 1-20 plain characters (no accents or emoji)."); return; }
+    if (!/^[\x20-\x7E]{1,20}$/.test(name)) { toast(T("badName")); return; }
     writeConfig([CMD.SET_NAME, ...enc(name)]);
   });
 }
 
 // ---------- Simulated board ----------
 // An 80 x 40 picture of the panel with the firmware's font and layout. Port of PanelFrame in the iOS app
-// (PanelColors.swift): keep the two in sync with scoreboard_BT_ESP32S3.ino.
+// (PanelColors.swift): keep the two in sync with scoreboard_BT_ESP32S3.ino. The board is sent exactly
+// what is drawn here (names, colors, hidden elements, alerts), so the two look the same.
 const PW = 80, PH = 40;
 const FONT = {
   "0": ["111","101","101","101","111"], "1": ["010","110","010","010","111"], "2": ["111","001","111","100","111"],
@@ -662,7 +801,7 @@ function marqueeOffset(textUnits, time) {
 
 /** The scoreboard with the page's match state: the same layout the firmware draws. */
 function liveFrame(now) {
-  const c = currentColors(), f = new Frame();
+  const c = S.colors, f = new Frame();
   const periodText = `${S.period}/${S.totalPeriods}`;
   const periodX = 78 - units(periodText) * 2;
   // Last minute with the ticker on: whole seconds and hundredths at the clock's size. The leading zeros
@@ -674,24 +813,25 @@ function liveFrame(now) {
     const hundredths = "." + pad2(Math.min(99, Math.floor((remaining - whole) * 100)));
     for (const fmt of [(n) => "00:" + pad2(n), (n) => "0:" + pad2(n), (n) => String(n)]) {
       clock = fmt(whole); tickX = 2 + units(clock) * 2 + 2; ticks = hundredths;
-      if (tickX + units(hundredths) * 2 + 3 <= periodX) break;
+      if (!shown(E.PERIOD) || tickX + units(hundredths) * 2 + 3 <= periodX) break;
     }
   }
-  f.text(clock, 2, 1, 2, S.running ? c[0] : c[1]);
-  f.text(periodText, periodX, 1, 2, c[2]);
-  if (ticks) f.text(ticks, tickX, 1, 2, S.tickerColor || TICKER_DEFAULT);
+  if (shown(E.TIMER)) f.text(clock, 2, 1, 2, S.running ? c[E.TIMER] : c[E.TIMER_STOP]);
+  if (shown(E.PERIOD)) f.text(periodText, periodX, 1, 2, c[E.PERIOD]);
+  if (shown(E.TIMER) && ticks) f.text(ticks, tickX, 1, 2, S.tickerColor);
   for (let j = 0; j < 26; j++) f.set(40, 12 + j, [40, 40, 40]);
-  [[S.homeScore, 20, c[4]], [S.awayScore, 60, c[6]]].forEach(([v, center, col]) => {
-    const t = String(v); f.text(t, center - Math.floor(units(t) * 3 / 2), 13, 3, col);
+  [[S.homeScore, 20, E.HOME_SCORE], [S.awayScore, 60, E.AWAY_SCORE]].forEach(([v, center, el]) => {
+    if (!shown(el)) return;
+    const t = String(v); f.text(t, center - Math.floor(units(t) * 3 / 2), 13, 3, c[el]);
   });
-  const nameOf = (n, fallback) => panelSafe(n).toUpperCase().slice(0, 20) || fallback;
-  [[nameOf(S.homeName, "HOME"), 2, c[3]], [nameOf(S.awayName, "AWAY"), 42, c[5]]].forEach(([name, slotX, col]) => {
+  [[panelName("home"), 2, E.HOME_NAME], [panelName("away"), 42, E.AWAY_NAME]].forEach(([name, slotX, el]) => {
+    if (!shown(el)) return;
     const u = units(name), width = u * 2, clip = [slotX, slotX + 36];
-    if (width <= 36) f.text(name, slotX + Math.floor((36 - width) / 2), 29, 2, col, clip);
+    if (width <= 36) f.text(name, slotX + Math.floor((36 - width) / 2), 29, 2, c[el], clip);
     else {
       const off = marqueeOffset(u, now / 1000);
-      f.text(name, slotX - off, 29, 2, col, clip);
-      f.text(name, slotX - off + width + 18, 29, 2, col, clip);
+      f.text(name, slotX - off, 29, 2, c[el], clip);
+      f.text(name, slotX - off + width + 18, 29, 2, c[el], clip);
     }
   });
   return f;
@@ -732,14 +872,14 @@ function drawPanel() {
     pctx.beginPath(); pctx.arc(x * pitch + pitch / 2, y * pitch + pitch / 2, r, 0, Math.PI * 2); pctx.fill();
   }
 }
-setInterval(drawPanel, 40);
-setInterval(updateSync, 1000);
 
 // ---------- Start ----------
 if (!navigator.bluetooth) { $("noBle").hidden = false; $("btnConnect").disabled = true; }
-bindInputs(); buildColors(); setConn("off");
+bindInputs(); applyLanguage(); setConn("off");
 if (S.running) { if (S.endAt > Date.now()) runTicker(); else tick(); }
-render();
+render(); keepAwake();
+setInterval(drawPanel, 40);
+setInterval(updateSync, 1000);
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
 </body>
