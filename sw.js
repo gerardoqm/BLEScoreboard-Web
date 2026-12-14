@@ -1,5 +1,5 @@
 // Keeps the page working at a field with no signal: network first, cached copy when offline.
-const CACHE = "bsw-v3";
+const CACHE = "bsw-v4";
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg"];
 
 self.addEventListener("install", (e) => {
