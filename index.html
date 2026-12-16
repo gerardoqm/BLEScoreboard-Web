@@ -81,6 +81,24 @@
   .sdot.ok { background: var(--run); } .sdot.lag { background: var(--stop); }
   #panel { display: block; width: 100%; aspect-ratio: 2 / 1; background: #000; border-radius: 10px; }
   .landbar { display: none; }
+  .simright { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .iconbtn { flex: none; padding: 5px; line-height: 0; border-radius: 8px; color: var(--muted); background: transparent; }
+  .iconbtn:hover { color: var(--text); background: #1d2530; }
+  .iconbtn .shrink { display: none; }
+  body.expanded .iconbtn .grow { display: none; }
+  body.expanded .iconbtn .shrink { display: inline; }
+  /* Expanded: the simulated board grows to fill the browser window under the top bar, with its own
+     controls row. The rest of the page stays below it, a scroll away. Not a full screen takeover. */
+  body.expanded main { max-width: none; }
+  body.expanded main > section:not(.sim) { max-width: 560px; margin-left: auto; margin-right: auto; }
+  /* As wide as the window allows, but never taller than the space left under the top bar, its header and controls. */
+  body.expanded #panel { width: min(100%, calc((100vh - 200px) * 2)); width: min(100%, calc((100dvh - 200px) * 2));
+    min-width: min(100%, 480px); margin: 0 auto; }
+  body.expanded .landbar { display: flex; gap: 8px; margin-top: 10px; }
+  body.expanded .landbar button { flex: 1; padding: 12px 6px; font-weight: 700; font-size: 18px; }
+  body.expanded .landbar .lclock { flex: 2; }
+  body.expanded .landbar .lclock.go { background: var(--run); color: #00210d; border-color: transparent; }
+  body.expanded .landbar .lclock.pause { background: var(--stop); color: #2a1300; border-color: transparent; }
   /* Phone turned sideways: the simulated panel fills the screen, controls in one row below. */
   @media (orientation: landscape) and (max-height: 540px) {
     main { max-width: none; height: 100vh; height: 100dvh; display: flex; flex-direction: column;
@@ -89,7 +107,8 @@
     .sim { flex: 1; display: flex; flex-direction: column; margin: 0; padding: 8px; min-height: 0; }
     .simhead { margin-bottom: 6px; }
     .panelwrap { flex: 1; min-height: 0; display: flex; justify-content: center; }
-    #panel { width: auto; height: 100%; max-width: 100%; }
+    #panel { width: 100%; height: 100%; aspect-ratio: auto; object-fit: contain; background: transparent; }
+    .iconbtn { display: none; }
     .landbar { display: flex; gap: 6px; margin-top: 8px; }
     .landbar button { flex: 1; padding: 8px 4px; font-weight: 700; }
     .landbar .lclock { flex: 2; }
@@ -124,7 +143,13 @@
   <section class="card sim">
     <div class="simhead">
       <span class="simtitle" id="simTitle"></span>
-      <span class="sync"><span class="sdot" id="syncDot"></span><span id="syncText"></span></span>
+      <span class="simright">
+        <span class="sync"><span class="sdot" id="syncDot"></span><span id="syncText"></span></span>
+        <button class="iconbtn" id="btnExpand" type="button">
+          <svg class="grow" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+          <svg class="shrink" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg>
+        </button>
+      </span>
     </div>
     <div class="panelwrap"><canvas id="panel" width="800" height="400" role="img"></canvas></div>
     <div class="landbar">
@@ -246,6 +271,7 @@ const STRINGS = {
     noBle: "This browser can't use Bluetooth, so only the simulated board works here. To control a board, open this page in <b>Chrome</b> or <b>Edge</b> on Android, Windows, macOS or ChromeOS. On iPhone, use the <b>Bluefy</b> browser, or the BLEScoreboard app.",
     oldFw: (p) => `This board runs an older firmware (protocol ${p}). Update it from the phone app for every feature to work.`,
     battery: "Battery", low: "low", firmware: "Firmware", secondBoard: "Second board",
+    expand: "Expand the board", shrink: "Shrink the board",
     simulated: "Simulated board", linkedBoard: "Linked board", simOnly: "Simulation only. No board is linked.",
     waiting: "Waiting for the board", inSync: "Board in sync", catchingUp: "Board is catching up",
     start: "Start", pause: "Pause", resume: "Resume", finished: "Finished", resetClock: "Reset clock",
@@ -276,6 +302,7 @@ const STRINGS = {
     noBle: "Este navegador no puede usar Bluetooth, así que aquí solo funciona el tablero simulado. Para controlar un tablero, abre esta página en <b>Chrome</b> o <b>Edge</b> en Android, Windows, macOS o ChromeOS. En iPhone, usa el navegador <b>Bluefy</b> o la app BLEScoreboard.",
     oldFw: (p) => `Este tablero tiene un firmware antiguo (protocolo ${p}). Actualízalo desde la app del teléfono para que todo funcione.`,
     battery: "Batería", low: "baja", firmware: "Firmware", secondBoard: "Segundo tablero",
+    expand: "Ampliar el tablero", shrink: "Reducir el tablero",
     simulated: "Tablero simulado", linkedBoard: "Tablero vinculado", simOnly: "Solo simulación. No hay tablero vinculado.",
     waiting: "Esperando al tablero", inSync: "Tablero sincronizado", catchingUp: "El tablero se está poniendo al día",
     start: "Iniciar", pause: "Pausar", resume: "Reanudar", finished: "Terminado", resetClock: "Reiniciar reloj",
@@ -314,7 +341,7 @@ const S = Object.assign({
   period: 1, totalPeriods: 2, minutes: 10, unit: null,
   timerMin: 10, timerSec: 0, running: false, endAt: 0,
   brightness: 60, startAlerts: true, goalAlerts: true, ticker: true, wake: false,
-  colors: null, tickerColor: null, visible: null, lang: "auto",
+  colors: null, tickerColor: null, visible: null, lang: "auto", expanded: false,
 }, store.get("state", {}));
 if (!Array.isArray(S.colors) || S.colors.length !== 9) S.colors = ELEMENTS.map((e) => e[1].slice());
 if (!Array.isArray(S.visible) || S.visible.length !== 9) S.visible = new Array(9).fill(true);
@@ -667,6 +694,7 @@ function applyLanguage() {
   $("unit").placeholder = T("unitDefault"); $("newName").placeholder = T("renamePlaceholder");
   $("units").innerHTML = T("units").map((u) => `<option value="${u}">`).join("");
   $("panel").setAttribute("aria-label", T("simulated"));
+  setExpanded(S.expanded);
   buildColors();
   setConn(ble.mode, ble.mode === "wait" ? T(ble.retries ? "reconnecting" : "connecting") : undefined);
   render();
@@ -736,6 +764,10 @@ function bindInputs() {
   $("btnNewMatch").addEventListener("click", () => {
     if (!confirm(T("newMatchConfirm"))) return;
     stopClock(); S.homeScore = 0; S.awayScore = 0; S.period = 1; S.timerMin = S.minutes; S.timerSec = 0; syncBoard();
+  });
+  $("btnExpand").addEventListener("click", () => setExpanded(!S.expanded, true));
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && S.expanded && !e.target.closest("input, select, textarea")) setExpanded(false, true);
   });
   $("btnConnect").addEventListener("click", connect);
   $("btnDisconnect").addEventListener("click", disconnect);
@@ -858,11 +890,32 @@ function alertFrame(a, now) {
   return f;
 }
 
+/** Grows the simulated board to fill the browser window (remembered), or puts it back in the page. */
+function setExpanded(on, scroll) {
+  S.expanded = on; save();
+  document.body.classList.toggle("expanded", on);
+  const btn = $("btnExpand");
+  btn.title = T(on ? "shrink" : "expand"); btn.setAttribute("aria-label", btn.title);
+  btn.setAttribute("aria-pressed", on);
+  if (scroll) document.querySelector(".sim").scrollIntoView({ block: on ? "center" : "nearest" });
+  sizePanel();
+}
+
+/** Keeps the canvas at the size it is shown, so the LEDs stay sharp when the board is big. */
+function sizePanel() {
+  const rect = panel.getBoundingClientRect();
+  const w = Math.max(1, Math.min(rect.width, rect.height > 0 ? rect.height * 2 : rect.width));
+  const px = Math.round(Math.min(w * (window.devicePixelRatio || 1), 4000) / PW) * PW || 800;
+  if (panel.width !== px) { panel.width = px; panel.height = px / 2; lastKey = ""; drawPanel(); }
+}
+
 let playback = null;
 function playOnPanel(text, color) { playback = { text: alertText(text), color, start: Date.now() }; }
 
 const panel = $("panel"), pctx = panel.getContext("2d");
 let lastKey = "";
+if ("ResizeObserver" in window) new ResizeObserver(() => sizePanel()).observe(panel);
+else addEventListener("resize", sizePanel);
 /** Draws the frame as an LED matrix: lit pixels in their color, unlit ones as dark dots. */
 function drawPanel() {
   const now = Date.now();
